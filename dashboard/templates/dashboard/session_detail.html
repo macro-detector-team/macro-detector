@@ -1,0 +1,335 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+
+{% block title %}세션 상세 — {{ session.flow_id }}{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb">
+    <a href="{% url 'dashboard:home' %}">대시보드</a> &gt;
+    <a href="{% url 'dashboard:session-list' %}">세션 분석</a> &gt;
+    <span>{{ session.flow_id }}</span>
+</div>
+<h1 class="bo-page-title">📝 세션 상세 분석</h1>
+<p class="bo-page-desc">
+    Flow ID: <code>{{ session.flow_id }}</code> ·
+    유저: <a href="{% url 'dashboard:user-detail' session.user.id %}"><strong>{{ session.user.username }}</strong></a> ·
+    시작: {{ session.started_at|date:"Y-m-d H:i:s" }}
+</p>
+
+<!-- 점수 + 판정 큰 표시 -->
+<div class="bo-card" style="margin-bottom: 16px;">
+    <div style="display: flex; align-items: center; gap: 32px; padding: 8px;">
+        <div style="text-align: center;">
+            {% if session.risk_score >= 0.7 %}
+                <div class="score-large danger">{{ session.risk_score|floatformat:2 }}</div>
+            {% elif session.risk_score >= 0.5 %}
+                <div class="score-large warning">{{ session.risk_score|floatformat:2 }}</div>
+            {% else %}
+                <div class="score-large safe">{{ session.risk_score|floatformat:2 }}</div>
+            {% endif %}
+            <div style="font-size: 13px; color: var(--bo-text-muted); margin-top: 4px;">종합 위험도</div>
+        </div>
+
+        <div style="border-left: 1px solid var(--bo-border); padding-left: 32px; flex: 1;">
+            <div style="margin-bottom: 12px;">
+                <span class="score-badge {{ session.decision }}" style="font-size: 16px; padding: 8px 16px;">
+                    {{ session.get_decision_display }}
+                </span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+                <div>
+                    <div style="font-size: 11px; color: var(--bo-text-muted);">모델 점수</div>
+                    <div style="font-size: 18px; font-weight: 700;">{{ session.model_score|floatformat:4 }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 11px; color: var(--bo-text-muted);">규칙 점수</div>
+                    <div style="font-size: 18px; font-weight: 700;">{{ session.rule_score|floatformat:4 }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 11px; color: var(--bo-text-muted);">분석 시각</div>
+                    <div style="font-size: 13px;">{{ session.analyzed_at|date:"H:i:s" }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align: right;">
+            <button id="btn-generate-report" class="bo-btn bo-btn-primary" style="font-size: 14px;">
+                🤖 AI 보고서 생성
+            </button>
+            <div style="font-size: 11px; color: var(--bo-text-muted); margin-top: 4px;">
+                LLM 분석 (다음 단계)
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 두 패널 (좌: 시각화 / 우: Feature) -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+
+    <!-- 좌측: Mouse Trajectory 시각화 -->
+    <div class="bo-card">
+        <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">🖱️ 마우스 궤적</h2>
+        <div class="viz-container">
+            <canvas id="trajectory-canvas" width="800" height="600" style="width: 100%; height: auto;"></canvas>
+        </div>
+        <div style="margin-top: 12px; font-size: 12px; color: var(--bo-text-muted); display: flex; gap: 16px;">
+            <span>🔵 마우스 이동 경로 ({{ session.event_count }} 이벤트)</span>
+            <span>🔴 클릭 좌표 ({{ session.click_count }} 클릭)</span>
+        </div>
+    </div>
+
+    <!-- 우측: Top Features + 통계 -->
+    <div class="bo-card">
+        <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">🎯 주요 기여 Feature</h2>
+        <p style="font-size: 12px; color: var(--bo-text-muted); margin-bottom: 12px;">
+            모델 점수에 가장 영향을 준 행동 패턴 5가지입니다.
+        </p>
+
+        {% if top_features %}
+        <ol style="padding-left: 20px;">
+            {% for feature in top_features %}
+            <li style="margin: 8px 0;">
+                <code class="feature-badge" style="font-size: 12px;">{{ feature }}</code>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <div style="color: var(--bo-text-muted); padding: 20px; text-align: center;">
+            Feature 정보 없음
+        </div>
+        {% endif %}
+
+        <hr style="margin: 16px 0; border: 0; border-top: 1px solid var(--bo-border);">
+
+        <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">📊 세션 통계</h3>
+        <table style="width: 100%; font-size: 13px;">
+            <tr><td style="padding: 4px 0; color: var(--bo-text-muted);">총 이벤트</td><td style="text-align: right; font-weight: 600;">{{ session.event_count }}</td></tr>
+            <tr><td style="padding: 4px 0; color: var(--bo-text-muted);">클릭 수</td><td style="text-align: right; font-weight: 600;">{{ session.click_count }}</td></tr>
+            <tr><td style="padding: 4px 0; color: var(--bo-text-muted);">진행 시간</td><td style="text-align: right; font-weight: 600;">{{ session.duration_ms }} ms</td></tr>
+        </table>
+    </div>
+</div>
+
+<!-- AI 분석 보고서 영역 -->
+<div class="bo-card" id="report-section">
+    <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">🤖 AI 분석 보고서</h2>
+    
+    <div id="report-empty" style="padding: 24px; text-align: center; color: var(--bo-text-muted);">
+        <p>아직 보고서가 생성되지 않았습니다.</p>
+        <p style="font-size: 13px; margin-top: 8px;">상단의 [AI 보고서 생성] 버튼을 클릭하면 행동 분석 보고서를 자동 생성합니다.</p>
+    </div>
+    
+    <div id="report-loaded" style="display: none;">
+        <!-- 요약 -->
+        <div id="report-summary" style="padding: 16px; background: #f9fafb; border-radius: 6px; margin-bottom: 16px;">
+            <div style="font-size: 13px; color: var(--bo-text-muted);">요약</div>
+            <div id="report-summary-text" style="font-size: 15px; font-weight: 600; margin-top: 4px;"></div>
+            <div id="report-meta" style="font-size: 12px; color: var(--bo-text-muted); margin-top: 8px;"></div>
+        </div>
+        
+        <!-- 본문 (마크다운) -->
+        <div style="border: 1px solid var(--bo-border); border-radius: 6px; padding: 16px; background: white;">
+            <pre id="report-text" style="white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; line-height: 1.6; margin: 0; color: #1f2937;"></pre>
+        </div>
+        
+        <!-- 관리자 결정 -->
+        <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bo-border);">
+            <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">관리자 최종 결정</h3>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="final-decision" class="bo-input" style="width: 200px;">
+                    <option value="pending">검토 중</option>
+                    <option value="cleared">무혐의</option>
+                    <option value="warning">경고</option>
+                    <option value="temp_ban">일시 정지</option>
+                    <option value="perm_ban">영구 정지</option>
+                </select>
+                <input type="text" id="decision-note" class="bo-input" placeholder="결정 사유 (선택)" style="flex: 1;">
+                <button id="btn-save-decision" class="bo-btn bo-btn-primary">저장</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 발동된 규칙 -->
+{% if session.soft_rules_triggered or session.hard_rules_triggered %}
+<div class="bo-card" style="margin-top: 16px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">⚠️ 발동된 규칙</h2>
+    {% if session.hard_rules_triggered %}
+    <div style="margin-bottom: 12px;">
+        <div style="font-size: 13px; font-weight: 600; color: #dc2626; margin-bottom: 4px;">🔴 강한 규칙 (Hard)</div>
+        {% for rule in session.hard_rules_triggered %}
+        <span class="feature-badge" style="background: #fee2e2; color: #991b1b;">{{ rule }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if session.soft_rules_triggered %}
+    <div>
+        <div style="font-size: 13px; font-weight: 600; color: #f59e0b; margin-bottom: 4px;">🟡 약한 규칙 (Soft)</div>
+        {% for rule in session.soft_rules_triggered %}
+        <span class="feature-badge" style="background: #fef3c7; color: #92400e;">{{ rule }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<script>
+const trajectoryData = {{ trajectory_json|safe }};
+const clicksData = {{ clicks_json|safe }};
+
+// Canvas 에 마우스 궤적 그리기
+function drawTrajectory() {
+    const canvas = document.getElementById('trajectory-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // 배경
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // 격자 (시각적 참고)
+    ctx.strokeStyle = '#d1d5db';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < canvas.width; i += 100) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+    }
+    for (let i = 0; i < canvas.height; i += 100) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+    }
+    
+    // 마우스 이동 경로 (파란 선)
+    if (trajectoryData.length > 1) {
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        trajectoryData.forEach((point, i) => {
+            // ai01 형식: [x, y, time, nx, ny]
+            const x = point[0];
+            const y = point[1];
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        
+        // 시작점 표시 (녹색)
+        const start = trajectoryData[0];
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(start[0], start[1], 6, 0, 2 * Math.PI);
+        ctx.fill();
+        
+        // 종료점 표시 (회색)
+        const end = trajectoryData[trajectoryData.length - 1];
+        ctx.fillStyle = '#6b7280';
+        ctx.beginPath();
+        ctx.arc(end[0], end[1], 6, 0, 2 * Math.PI);
+        ctx.fill();
+    }
+    
+    // 클릭 좌표 (빨간 점)
+    clicksData.forEach((click) => {
+        // 키보드 입력 (x=-1) 은 스킵
+        if (click.x < 0) return;
+        
+        ctx.fillStyle = click.is_trusted ? 'rgba(220, 38, 38, 0.7)' : 'rgba(245, 158, 11, 0.7)';
+        ctx.beginPath();
+        ctx.arc(click.x, click.y, 8, 0, 2 * Math.PI);
+        ctx.fill();
+        
+        // 외곽선
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(click.x, click.y, 8, 0, 2 * Math.PI);
+        ctx.stroke();
+    });
+    
+    // 데이터 없을 때
+    if (trajectoryData.length === 0 && clicksData.length === 0) {
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('수집된 데이터가 없습니다', canvas.width / 2, canvas.height / 2);
+    }
+}
+
+drawTrajectory();
+
+// AI 보고서 생성 + 표시
+const FLOW_ID = '{{ session.flow_id }}';
+
+function showReport(data) {
+    document.getElementById('report-empty').style.display = 'none';
+    document.getElementById('report-loaded').style.display = 'block';
+    
+    document.getElementById('report-text').textContent = data.markdown_report || data.report_text || '';
+    
+    // 요약
+    const summary = data.report_summary || (data.ui_fields ? data.ui_fields.status_title_ko : '');
+    document.getElementById('report-summary-text').textContent = summary || '분석 완료';
+    
+    // 메타 정보
+    const metaParts = [];
+    if (data.requested_by) metaParts.push(`작성자: ${data.requested_by}`);
+    if (data.requested_at) metaParts.push(`작성: ${new Date(data.requested_at).toLocaleString('ko-KR')}`);
+    if (data.used_llm !== undefined) metaParts.push(data.used_llm ? 'LLM 사용' : `Fallback (${data.reason || '-'})`);
+    document.getElementById('report-meta').textContent = metaParts.join(' · ');
+    
+    // 최종 결정 복원
+    if (data.final_decision) {
+        document.getElementById('final-decision').value = data.final_decision;
+    }
+    if (data.decision_note) {
+        document.getElementById('decision-note').value = data.decision_note;
+    }
+}
+
+// AI 보고서 생성 버튼
+document.getElementById('btn-generate-report').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-generate-report');
+    
+    btn.disabled = true;
+    btn.textContent = '⏳ 생성 중...';
+    
+    try {
+        const { ok, data } = await BO.fetchJSON(`/dashboard/api/sessions/${FLOW_ID}/report/`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+        
+        if (ok) {
+            showReport(data);
+            BO.toast(data.created ? '보고서 생성 완료' : '보고서 갱신 완료', 'success');
+        } else {
+            BO.toast(`생성 실패: ${data.error || '알 수 없는 오류'}`, 'error');
+        }
+    } catch (e) {
+        BO.toast('네트워크 오류: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 AI 보고서 생성';
+    }
+});
+
+// 페이지 로드 시 기존 보고서 자동 표시
+(async () => {
+    const { ok, data } = await BO.fetchJSON(`/dashboard/api/sessions/${FLOW_ID}/report/get/`);
+    if (ok) {
+        // 기존 보고서를 markdown_report 키로 매핑
+        showReport({
+            markdown_report: data.report_text,
+            report_summary: data.report_summary,
+            requested_by: data.requested_by,
+            requested_at: data.requested_at,
+            final_decision: data.final_decision,
+            decision_note: data.decision_note,
+        });
+    }
+})();
+
+// 최종 결정 저장
+document.getElementById('btn-save-decision')?.addEventListener('click', async () => {
+    BO.toast('최종 결정 저장 기능은 다음 단계 (선택)', 'info');
+    // 추후 구현: POST /dashboard/api/sessions/<flow_id>/decision/
+});
+</script>
+{% endblock %}

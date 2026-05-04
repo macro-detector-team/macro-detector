@@ -1,0 +1,165 @@
+{% extends "dashboard/base.html" %}
+{% block title %}유저 상세 — {{ target_user.username }}{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb">
+    <a href="{% url 'dashboard:home' %}">대시보드</a> &gt;
+    <a href="{% url 'dashboard:user-list' %}">유저 관리</a> &gt;
+    <span>{{ target_user.username }}</span>
+</div>
+<h1 class="bo-page-title">👤 {{ target_user.username }}</h1>
+
+<!-- 유저 정보 카드 -->
+<div class="bo-card" style="margin-bottom: 16px;">
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
+        <div>
+            <div style="font-size: 11px; color: var(--bo-text-muted); text-transform: uppercase;">상태</div>
+            <div style="font-size: 16px; font-weight: 700; margin-top: 4px;">
+                {% if target_user.is_banned %}
+                    <span style="color: #dc2626;">🚫 차단됨</span>
+                {% else %}
+                    <span style="color: #10b981;">✅ 활성</span>
+                {% endif %}
+            </div>
+        </div>
+        <div>
+            <div style="font-size: 11px; color: var(--bo-text-muted); text-transform: uppercase;">총 세션</div>
+            <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">{{ sessions|length }}</div>
+        </div>
+        <div>
+            <div style="font-size: 11px; color: var(--bo-text-muted); text-transform: uppercase;">알람</div>
+            <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">{{ alerts|length }}</div>
+        </div>
+        <div>
+            <div style="font-size: 11px; color: var(--bo-text-muted); text-transform: uppercase;">가입일</div>
+            <div style="font-size: 14px; margin-top: 4px;">{{ target_user.created_at|date:"Y-m-d" }}</div>
+        </div>
+    </div>
+    
+    {% if target_user.is_banned %}
+    <div style="margin-top: 16px; padding: 12px; background: #fee2e2; border-left: 3px solid #dc2626; border-radius: 4px;">
+        <strong style="color: #991b1b;">차단 사유:</strong> {{ target_user.ban_reason }}<br>
+        <small>{{ target_user.banned_at|date:"Y-m-d H:i" }}</small>
+        <button class="bo-btn bo-btn-sm" data-unban="{{ target_user.id }}" data-username="{{ target_user.username }}" style="margin-left: 12px;">차단 해제</button>
+    </div>
+    {% else %}
+    <div style="margin-top: 16px; text-align: right;">
+        <button class="bo-btn bo-btn-sm bo-btn-danger" data-ban="{{ target_user.id }}" data-username="{{ target_user.username }}">차단</button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 세션 이력 -->
+<div class="bo-card" style="margin-bottom: 16px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">📝 세션 이력 (최근 50개)</h2>
+    <table class="bo-table">
+        <thead>
+            <tr>
+                <th>Flow ID</th>
+                <th style="width:100px;">위험도</th>
+                <th style="width:100px;">판정</th>
+                <th style="width:80px;">이벤트</th>
+                <th style="width:140px;">시작 시각</th>
+                <th style="width:80px;">관리</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sessions %}
+            <tr>
+                <td><code style="font-size: 11px;">{{ s.flow_id }}</code></td>
+                <td>
+                    {% if s.risk_score is None %}
+                        <span class="bo-text-subtle">-</span>
+                    {% elif s.risk_score >= 0.7 %}
+                        <span class="score-badge block">{{ s.risk_score|floatformat:2 }}</span>
+                    {% elif s.risk_score >= 0.5 %}
+                        <span class="score-badge challenge">{{ s.risk_score|floatformat:2 }}</span>
+                    {% else %}
+                        <span class="score-badge allow">{{ s.risk_score|floatformat:2 }}</span>
+                    {% endif %}
+                </td>
+                <td><span class="score-badge {{ s.decision }}">{{ s.get_decision_display }}</span></td>
+                <td style="font-variant-numeric: tabular-nums;">{{ s.event_count }}</td>
+                <td style="font-size: 12px; color: var(--bo-text-muted);">{{ s.started_at|date:"m-d H:i:s" }}</td>
+                <td>
+                    <a href="{% url 'dashboard:session-detail' s.flow_id %}" class="bo-btn bo-btn-sm bo-btn-primary">상세</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align:center; padding:40px; color: var(--bo-text-muted);">세션이 없습니다.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- 알람 이력 -->
+{% if alerts %}
+<div class="bo-card">
+    <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">🔔 알람 이력 (최근 20개)</h2>
+    <table class="bo-table">
+        <thead>
+            <tr>
+                <th style="width:80px;">등급</th>
+                <th>메시지</th>
+                <th style="width:140px;">시각</th>
+                <th style="width:80px;">상태</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in alerts %}
+            <tr>
+                <td>
+                    {% if a.level == 'danger' %}<span class="score-badge block">🔴 위험</span>
+                    {% elif a.level == 'warning' %}<span class="score-badge challenge">🟡 주의</span>
+                    {% else %}<span class="score-badge allow">🔵 정보</span>{% endif %}
+                </td>
+                <td>{{ a.message }}</td>
+                <td style="font-size: 12px; color: var(--bo-text-muted);">{{ a.created_at|date:"m-d H:i" }}</td>
+                <td>
+                    {% if a.is_acknowledged %}
+                        <span class="bo-badge bo-badge-status-active">확인됨</span>
+                    {% else %}
+                        <span class="bo-badge" style="background:#fef3c7; color:#92400e;">미확인</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('click', async (e) => {
+    const banBtn = e.target.closest('[data-ban]');
+    if (banBtn) {
+        const id = banBtn.dataset.ban;
+        const username = banBtn.dataset.username;
+        if (!confirm(`'${username}' 을 차단하시겠습니까?`)) return;
+        const reason = prompt('차단 사유:', '매크로 사용 의심');
+        if (reason === null) return;
+        const { ok, data } = await BO.fetchJSON(`/dashboard/api/users/${id}/ban/`, {
+            method: 'POST', body: JSON.stringify({ reason })
+        });
+        if (ok) {
+            BO.toast(data.message, 'success');
+            setTimeout(() => location.reload(), 600);
+        }
+    }
+    
+    const unbanBtn = e.target.closest('[data-unban]');
+    if (unbanBtn) {
+        const id = unbanBtn.dataset.unban;
+        const username = unbanBtn.dataset.username;
+        if (!confirm(`'${username}' 차단을 해제하시겠습니까?`)) return;
+        const { ok, data } = await BO.fetchJSON(`/dashboard/api/users/${id}/unban/`, {
+            method: 'POST', body: JSON.stringify({})
+        });
+        if (ok) {
+            BO.toast(data.message, 'success');
+            setTimeout(() => location.reload(), 600);
+        }
+    }
+});
+</script>
+{% endblock %}

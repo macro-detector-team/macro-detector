@@ -1,0 +1,248 @@
+/* static/collector/style.css — 클릭 보드 페이지 */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    padding: 20px;
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+    color: #1f2937;
+}
+
+.subtitle {
+    color: #6b7280;
+    margin-bottom: 24px;
+    font-size: 14px;
+}
+
+/* 컨트롤 영역 */
+.control-bar {
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-bottom: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.control-bar label {
+    font-weight: 600;
+    color: #4b5563;
+    font-size: 14px;
+}
+
+.control-bar input[type="text"] {
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 14px;
+    width: 200px;
+}
+
+.btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.btn-primary {
+    background: #2563eb;
+    color: white;
+}
+.btn-primary:hover { background: #1d4ed8; }
+.btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+
+.btn-danger {
+    background: #dc2626;
+    color: white;
+}
+.btn-danger:hover { background: #b91c1c; }
+.btn-danger:disabled { background: #fca5a5; cursor: not-allowed; }
+
+.status {
+    margin-left: auto;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.status.active {
+    color: #059669;
+    font-weight: 600;
+}
+
+/* 클릭 영역 */
+#play-area {
+    width: 800px;
+    height: 600px;
+    background: #e5e7eb;
+    border: 2px solid #9ca3af;
+    border-radius: 8px;
+    margin: 0 auto 16px;
+    position: relative;
+    cursor: crosshair;
+    user-select: none;
+}
+
+#play-area.collecting {
+    border-color: #10b981;
+    background: #f3f4f6;
+}
+
+#play-area.disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #6b7280;
+    font-size: 16px;
+    pointer-events: none;
+    text-align: center;
+}
+
+#play-area.collecting .hint {
+    display: none;
+}
+
+/* 통계 영역 */
+.stats {
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    display: flex;
+    gap: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-label {
+    font-size: 11px;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1f2937;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 결과 영역 */
+.result-card {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    display: none;
+}
+
+.result-card.visible {
+    display: block;
+}
+
+.result-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.score-display {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 16px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+.score-display.allow {
+    background: #d1fae5;
+    border: 2px solid #10b981;
+}
+.score-display.challenge {
+    background: #fef3c7;
+    border: 2px solid #f59e0b;
+}
+.score-display.block {
+    background: #fee2e2;
+    border: 2px solid #dc2626;
+}
+
+.score-value {
+    font-size: 36px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.score-label {
+    font-size: 14px;
+    color: #4b5563;
+}
+
+.decision-badge {
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.decision-badge.allow { background: #10b981; color: white; }
+.decision-badge.challenge { background: #f59e0b; color: white; }
+.decision-badge.block { background: #dc2626; color: white; }
+
+.feature-list {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0;
+}
+
+.feature-list li {
+    padding: 4px 0;
+    color: #6b7280;
+    font-size: 13px;
+    font-family: ui-monospace, monospace;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid #f3f4f6;
+    font-size: 13px;
+}
+
+.detail-row:last-child { border-bottom: none; }
+
+.detail-label { color: #6b7280; }
+.detail-value { color: #1f2937; font-weight: 600; font-variant-numeric: tabular-nums; }

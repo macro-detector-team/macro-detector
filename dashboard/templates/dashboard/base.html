@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}매크로 탐지 — 관리자{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'dashboard/main.css' %}">
+    <link rel="stylesheet" href="{% static 'dashboard/macro.css' %}">
+</head>
+<body>
+
+<div class="bo-shell">
+    
+    <!-- 헤더 -->
+    <header class="bo-header">
+        <div class="bo-header-left">
+            <a href="{% url 'dashboard:home' %}" class="bo-brand">
+                <span class="bo-brand-mark">MD</span>
+            </a>
+            <span class="bo-system-name">매크로 탐지 관리 시스템</span>
+            <a href="/collector/play/" class="bo-realtime-link">데이터 수집 페이지</a>
+        </div>
+        
+        <div class="bo-header-right">
+            <div class="bo-user-info">
+                <span class="bo-user-name">{{ user.username }}</span>
+                <span class="bo-user-email">관리자</span>
+            </div>
+            <a href="{% url 'dashboard:home' %}" class="bo-icon-btn" title="홈">⌂</a>
+            <a href="/admin/logout/" class="bo-icon-btn" title="로그아웃" style="width:auto;padding:0 12px;font-size:12.5px;">로그아웃</a>
+        </div>
+    </header>
+    
+    <div class="bo-body">
+        
+        <!-- 좌측 메뉴 (SNB) -->
+        <nav class="bo-snb">
+            <ul class="bo-snb-list">
+                <li class="bo-snb-item {% if active_menu == 'home' %}active{% endif %}">
+                    <a href="{% url 'dashboard:home' %}">
+                        <span class="bo-snb-icon">📊</span>
+                        <span class="bo-snb-label">실시간 현황</span>
+                    </a>
+                </li>
+                <li class="bo-snb-item {% if active_menu == 'users' %}active{% endif %}">
+                    <a href="{% url 'dashboard:user-list' %}">
+                        <span class="bo-snb-icon">👥</span>
+                        <span class="bo-snb-label">유저 관리</span>
+                    </a>
+                </li>
+                <li class="bo-snb-item {% if active_menu == 'sessions' %}active{% endif %}">
+                    <a href="{% url 'dashboard:session-list' %}">
+                        <span class="bo-snb-icon">📝</span>
+                        <span class="bo-snb-label">세션 분석</span>
+                    </a>
+                </li>
+                <li class="bo-snb-item {% if active_menu == 'alerts' %}active{% endif %}">
+                    <a href="{% url 'dashboard:alert-list' %}">
+                        <span class="bo-snb-icon">🔔</span>
+                        <span class="bo-snb-label">매크로 알람</span>
+                    </a>
+                </li>
+                <li class="bo-snb-item">
+                    <a href="/admin/" target="_blank">
+                        <span class="bo-snb-icon">⚙️</span>
+                        <span class="bo-snb-label">Django 관리자</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        
+        <!-- 메인 콘텐츠 -->
+        <main class="bo-main">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- 토스트 (알림) -->
+<div id="bo-toast" class="bo-toast" role="status" aria-live="polite"></div>
+
+<script>
+// 공통 헬퍼
+window.BO = {
+    csrfToken: '{{ csrf_token }}',
+    
+    async fetchJSON(url, opts = {}) {
+        const res = await fetch(url, {
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': this.csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(opts.headers || {}),
+            },
+            ...opts,
+        });
+        const text = await res.text();
+        let data;
+        try { data = text ? JSON.parse(text) : {}; }
+        catch (e) { data = { error: text }; }
+        return { ok: res.ok, status: res.status, data };
+    },
+    
+    toast(message, type = 'success') {
+        const el = document.getElementById('bo-toast');
+        el.textContent = message;
+        el.className = 'bo-toast is-visible is-' + type;
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => {
+            el.className = 'bo-toast is-' + type;
+        }, 2400);
+    },
+    
+    confirm(message) {
+        return Promise.resolve(window.confirm(message));
+    },
+};
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

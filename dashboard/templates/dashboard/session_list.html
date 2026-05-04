@@ -1,0 +1,55 @@
+{% extends "dashboard/base.html" %}
+{% block title %}세션 분석 — 매크로 탐지{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb"><span>대시보드</span> &gt; <span>세션 분석</span></div>
+<h1 class="bo-page-title">📝 세션 분석</h1>
+<p class="bo-page-desc">분석이 완료된 모든 세션 목록입니다. 위험도 높은 순으로 정렬됩니다.</p>
+
+<div class="bo-card">
+    <table class="bo-table">
+        <thead>
+            <tr>
+                <th>Flow ID</th>
+                <th>유저</th>
+                <th style="width:100px;">위험도</th>
+                <th style="width:100px;">판정</th>
+                <th style="width:80px;">이벤트</th>
+                <th style="width:80px;">기간</th>
+                <th style="width:140px;">시작 시각</th>
+                <th style="width:80px;">관리</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sessions %}
+            <tr>
+                <td><code style="font-size:11px;">{{ s.flow_id }}</code></td>
+                <td>
+                    <a href="{% url 'dashboard:user-detail' s.user.id %}">{{ s.user.username }}</a>
+                </td>
+                <td>
+                    {% if s.risk_score >= 0.7 %}
+                        <span class="score-badge block">{{ s.risk_score|floatformat:2 }}</span>
+                    {% elif s.risk_score >= 0.5 %}
+                        <span class="score-badge challenge">{{ s.risk_score|floatformat:2 }}</span>
+                    {% else %}
+                        <span class="score-badge allow">{{ s.risk_score|floatformat:2 }}</span>
+                    {% endif %}
+                </td>
+                <td><span class="score-badge {{ s.decision }}">{{ s.get_decision_display }}</span></td>
+                <td style="font-variant-numeric: tabular-nums;">{{ s.event_count }}</td>
+                <td style="font-variant-numeric: tabular-nums;">
+                    {% if s.duration_ms %}{{ s.duration_ms|floatformat:0 }}ms{% else %}-{% endif %}
+                </td>
+                <td style="font-size: 12px; color: var(--bo-text-muted);">{{ s.started_at|date:"m-d H:i:s" }}</td>
+                <td>
+                    <a href="{% url 'dashboard:session-detail' s.flow_id %}" class="bo-btn bo-btn-sm bo-btn-primary">상세</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align:center; padding:40px; color: var(--bo-text-muted);">분석된 세션이 없습니다.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

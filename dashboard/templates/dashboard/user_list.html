@@ -1,0 +1,143 @@
+{% extends "dashboard/base.html" %}
+{% block title %}유저 관리 — 매크로 탐지{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb"><span>대시보드</span> &gt; <span>유저 관리</span></div>
+<h1 class="bo-page-title">👥 유저 관리</h1>
+<p class="bo-page-desc">전체 테스트 유저 목록 및 상태를 관리합니다. 점수 기준으로 정렬됩니다.</p>
+
+<!-- 통계 카드 -->
+<div class="stat-grid">
+    <div class="stat-card info">
+        <div class="stat-card-label">전체 유저</div>
+        <div class="stat-card-value">{{ total_count }}</div>
+    </div>
+    <div class="stat-card warning">
+        <div class="stat-card-label">의심 유저 (점수 0.5+)</div>
+        <div class="stat-card-value">{{ suspicious_count }}</div>
+    </div>
+    <div class="stat-card danger">
+        <div class="stat-card-label">차단된 유저</div>
+        <div class="stat-card-value">{{ banned_count }}</div>
+    </div>
+</div>
+
+<!-- 필터 탭 -->
+<div class="bo-card">
+    <div class="filter-tabs">
+        <a href="?filter=all" class="filter-tab {% if filter_type == 'all' %}active{% endif %}">전체</a>
+        <a href="?filter=suspicious" class="filter-tab {% if filter_type == 'suspicious' %}active{% endif %}">의심 유저</a>
+        <a href="?filter=banned" class="filter-tab {% if filter_type == 'banned' %}active{% endif %}">차단됨</a>
+        <a href="?filter=macro" class="filter-tab {% if filter_type == 'macro' %}active{% endif %}">매크로 라벨</a>
+    </div>
+
+    <table class="bo-table">
+        <thead>
+            <tr>
+                <th>유저명</th>
+                <th style="width:100px;">최고 점수</th>
+                <th style="width:100px;">평균 점수</th>
+                <th style="width:80px;">세션 수</th>
+                <th style="width:80px;">의심 세션</th>
+                <th style="width:140px;">마지막 활동</th>
+                <th style="width:100px;">상태</th>
+                <th style="width:160px;">관리</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>
+                    <strong>{{ u.username }}</strong>
+                    {% if u.is_macro %}
+                    <div style="font-size:11px; color:#dc2626;">매크로 라벨</div>
+                    {% endif %}
+                </td>
+                <td style="font-variant-numeric: tabular-nums;">
+                    {% if u.max_score is None %}
+                        <span class="bo-text-subtle">-</span>
+                    {% elif u.max_score >= 0.7 %}
+                        <span class="score-badge block">{{ u.max_score|floatformat:2 }}</span>
+                    {% elif u.max_score >= 0.5 %}
+                        <span class="score-badge challenge">{{ u.max_score|floatformat:2 }}</span>
+                    {% else %}
+                        <span class="score-badge allow">{{ u.max_score|floatformat:2 }}</span>
+                    {% endif %}
+                </td>
+                <td style="font-variant-numeric: tabular-nums; color: var(--bo-text-muted);">
+                    {% if u.avg_score %}{{ u.avg_score|floatformat:2 }}{% else %}-{% endif %}
+                </td>
+                <td style="font-variant-numeric: tabular-nums;">{{ u.session_count }}</td>
+                <td style="font-variant-numeric: tabular-nums;">
+                    {% if u.suspicious_count > 0 %}
+                        <strong style="color: #dc2626;">{{ u.suspicious_count }}</strong>
+                    {% else %}
+                        0
+                    {% endif %}
+                </td>
+                <td style="font-size: 12px; color: var(--bo-text-muted);">
+                    {% if u.last_active %}{{ u.last_active|date:"m-d H:i" }}{% else %}-{% endif %}
+                </td>
+                <td>
+                    {% if u.is_banned %}
+                        <span class="bo-badge" style="background:#fee2e2; color:#991b1b;">차단됨</span>
+                    {% else %}
+                        <span class="bo-badge bo-badge-status-active">활성</span>
+                    {% endif %}
+                </td>
+                <td style="white-space:nowrap;">
+                    <a href="{% url 'dashboard:user-detail' u.id %}" class="bo-btn bo-btn-sm bo-btn-primary">상세</a>
+                    {% if u.is_banned %}
+                    <button type="button" class="bo-btn bo-btn-sm" data-unban="{{ u.id }}" data-username="{{ u.username }}">해제</button>
+                    {% else %}
+                    <button type="button" class="bo-btn bo-btn-sm bo-btn-danger" data-ban="{{ u.id }}" data-username="{{ u.username }}">차단</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align:center; padding:40px; color: var(--bo-text-muted);">
+                    유저가 없습니다.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+document.addEventListener('click', async (e) => {
+    const banBtn = e.target.closest('[data-ban]');
+    if (banBtn) {
+        const id = banBtn.dataset.ban;
+        const username = banBtn.dataset.username;
+        if (!confirm(`'${username}' 을 차단하시겠습니까?`)) return;
+        const reason = prompt('차단 사유:', '매크로 사용 의심');
+        if (reason === null) return;
+        const { ok, data } = await BO.fetchJSON(`/dashboard/api/users/${id}/ban/`, {
+            method: 'POST', body: JSON.stringify({ reason })
+        });
+        if (ok) {
+            BO.toast(data.message, 'success');
+            setTimeout(() => location.reload(), 600);
+        } else {
+            BO.toast('차단 실패', 'error');
+        }
+    }
+    
+    const unbanBtn = e.target.closest('[data-unban]');
+    if (unbanBtn) {
+        const id = unbanBtn.dataset.unban;
+        const username = unbanBtn.dataset.username;
+        if (!confirm(`'${username}' 차단을 해제하시겠습니까?`)) return;
+        const { ok, data } = await BO.fetchJSON(`/dashboard/api/users/${id}/unban/`, {
+            method: 'POST', body: JSON.stringify({})
+        });
+        if (ok) {
+            BO.toast(data.message, 'success');
+            setTimeout(() => location.reload(), 600);
+        }
+    }
+});
+</script>
+{% endblock %}

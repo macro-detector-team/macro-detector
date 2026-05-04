@@ -1,0 +1,26 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Django
+*.sqlite3
+db.sqlite3
+media/logs/*.json
+media/reports/*
+staticfiles/
+
+# 환경 변수
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# 백업
+*.bak*
+*.tmp
+*.log

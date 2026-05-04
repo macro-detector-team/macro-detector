@@ -1,0 +1,232 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>매크로 탐지 — 데이터 수집</title>
+    <link rel="stylesheet" href="{% static 'collector/style.css' %}">
+</head>
+<body>
+    <div class="container">
+        <h1>🖱️ 매크로 탐지 — 데이터 수집</h1>
+        <p class="subtitle">아래 영역을 클릭하거나 <strong>Q W E R A S D F</strong> 키를 누르세요. 데이터가 자동 수집됩니다.</p>
+        
+        <div class="control-bar">
+            <label for="username">사용자명:</label>
+            <input type="text" id="username" value="{{ suggested_username }}" placeholder="user_xxx">
+            <button id="start-btn" class="btn btn-primary">세션 시작</button>
+            <button id="end-btn" class="btn btn-danger" disabled>세션 종료 + 분석</button>
+            <span id="status" class="status">대기 중</span>
+        </div>
+        
+        <div id="play-area">
+            <div class="hint">
+                ⬇️ 세션 시작 후 이 영역을 클릭하거나 키보드를 누르세요 ⬇️<br>
+                <small>(데이터가 실시간으로 수집됩니다)</small>
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">클릭</span>
+                <span class="stat-value" id="stat-clicks">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">키보드</span>
+                <span class="stat-value" id="stat-keys">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">마우스 이동</span>
+                <span class="stat-value" id="stat-moves">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">경과 (초)</span>
+                <span class="stat-value" id="stat-elapsed">0</span>
+            </div>
+        </div>
+        
+        <div id="result-card" class="result-card">
+            <div class="result-title">분석 결과</div>
+            
+            <div id="score-display" class="score-display">
+                <div>
+                    <div class="score-value" id="result-score">-</div>
+                    <div class="score-label">위험도</div>
+                </div>
+                <div class="decision-badge" id="result-decision">-</div>
+                <div style="margin-left: auto;">
+                    <small style="color: #6b7280;">Flow ID</small><br>
+                    <code id="result-flow-id" style="font-size:12px;"></code>
+                </div>
+            </div>
+            
+            <div class="detail-row">
+                <span class="detail-label">모델 점수</span>
+                <span class="detail-value" id="result-model-score">-</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">규칙 점수</span>
+                <span class="detail-value" id="result-rule-score">-</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">총 이벤트</span>
+                <span class="detail-value" id="result-events">-</span>
+            </div>
+            
+            <div style="margin-top: 12px;">
+                <strong style="font-size: 13px;">주요 기여 Feature</strong>
+                <ul class="feature-list" id="result-features"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'collector/log_collect.js' %}"></script>
+    <script>
+    (function() {
+        'use strict';
+        
+        const playArea = document.getElementById('play-area');
+        const usernameInput = document.getElementById('username');
+        const startBtn = document.getElementById('start-btn');
+        const endBtn = document.getElementById('end-btn');
+        const statusEl = document.getElementById('status');
+        const resultCard = document.getElementById('result-card');
+        
+        let collecting = false;
+        let statsTimer = null;
+        
+        // SenSaCollector 의 리스너를 play-area 에 부착
+        SenSaCollector.attachListeners(playArea);
+        
+        // 통계 업데이트
+        function updateStats() {
+            const stats = SenSaCollector.getStats();
+            document.getElementById('stat-clicks').textContent = stats.clicks;
+            document.getElementById('stat-keys').textContent = stats.keys;
+            document.getElementById('stat-moves').textContent = stats.mouseMoves;
+            document.getElementById('stat-elapsed').textContent = stats.elapsedSec;
+        }
+        
+        // 세션 시작
+        startBtn.addEventListener('click', async () => {
+            const username = usernameInput.value.trim();
+            if (!username) {
+                alert('사용자명을 입력하세요');
+                return;
+            }
+            
+            startBtn.disabled = true;
+            statusEl.textContent = '시작 중...';
+            
+            try {
+                const sessionInfo = await SenSaCollector.start(username);
+                console.log('세션 시작:', sessionInfo);
+                
+                collecting = true;
+                playArea.classList.add('collecting');
+                endBtn.disabled = false;
+                usernameInput.disabled = true;
+                resultCard.classList.remove('visible');
+                
+                statusEl.textContent = '✅ 수집 중 — Flow: ' + sessionInfo.flow_id;
+                statusEl.classList.add('active');
+                
+                // 통계 1초마다 갱신
+                statsTimer = setInterval(updateStats, 1000);
+            } catch (err) {
+                alert('세션 시작 실패: ' + err.message);
+                startBtn.disabled = false;
+                statusEl.textContent = '실패';
+            }
+        });
+        
+        // 세션 종료
+        endBtn.addEventListener('click', async () => {
+            if (!collecting) return;
+            
+            endBtn.disabled = true;
+            statusEl.textContent = '분석 중...';
+            
+            try {
+                const result = await SenSaCollector.end(true);
+                console.log('분석 결과:', result);
+                
+                if (statsTimer) clearInterval(statsTimer);
+                updateStats();
+                
+                collecting = false;
+                playArea.classList.remove('collecting');
+                statusEl.classList.remove('active');
+                
+                if (result && result.success) {
+                    showResult(result);
+                    statusEl.textContent = '✅ 분석 완료';
+                } else {
+                    statusEl.textContent = '❌ 분석 실패';
+                    if (result && result.analysis_error) {
+                        alert('분석 오류: ' + result.analysis_error);
+                    }
+                }
+                
+                startBtn.disabled = false;
+                usernameInput.disabled = false;
+            } catch (err) {
+                alert('종료 실패: ' + err.message);
+                endBtn.disabled = false;
+            }
+        });
+        
+        // 결과 표시
+        function showResult(result) {
+            const scoreDisplay = document.getElementById('score-display');
+            const decisionBadge = document.getElementById('result-decision');
+            
+            // 점수
+            const score = result.risk_score || 0;
+            document.getElementById('result-score').textContent = score.toFixed(2);
+            document.getElementById('result-flow-id').textContent = result.flow_id;
+            
+            // 판정 (allow / challenge / block)
+            const decision = result.decision || 'allow';
+            const decisionText = {
+                'allow': '✅ 허용',
+                'challenge': '⚠️ 검증 필요',
+                'block': '🚫 차단',
+            }[decision] || decision;
+            
+            decisionBadge.textContent = decisionText;
+            decisionBadge.className = 'decision-badge ' + decision;
+            scoreDisplay.className = 'score-display ' + decision;
+            
+            // 점수 상세
+            document.getElementById('result-model-score').textContent = (result.model_score || 0).toFixed(4);
+            document.getElementById('result-rule-score').textContent = (result.rule_score || 0).toFixed(4);
+            
+            const stats = SenSaCollector.getStats();
+            document.getElementById('result-events').textContent = `클릭 ${stats.clicks} + 키보드 ${stats.keys} + 이동 ${stats.mouseMoves}`;
+            
+            // 주요 feature — 추후 GET /api/sessions/<flow_id>/ 로 받아오기
+            // 일단 빈 상태
+            const featuresList = document.getElementById('result-features');
+            featuresList.innerHTML = '<li>분석 데이터 로딩 중...</li>';
+            
+            // 상세 정보 fetch
+            fetch(`/collector/api/sessions/${result.flow_id}/`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.top_features && data.top_features.length) {
+                        featuresList.innerHTML = data.top_features
+                            .map(f => `<li>• ${f}</li>`)
+                            .join('');
+                    } else {
+                        featuresList.innerHTML = '<li>(데이터 없음)</li>';
+                    }
+                });
+            
+            resultCard.classList.add('visible');
+        }
+    })();
+    </script>
+</body>
+</html>

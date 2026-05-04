@@ -1,0 +1,142 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+
+{% block title %}실시간 현황 — 매크로 탐지{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb"><span>대시보드</span> &gt; <span>실시간 현황</span></div>
+<h1 class="bo-page-title">📊 실시간 현황</h1>
+<p class="bo-page-desc">최근 24시간 동안의 매크로 탐지 현황을 한눈에 확인합니다. (자동 갱신: 10초)</p>
+
+<!-- 통계 카드 -->
+<div class="stat-grid">
+    <div class="stat-card info">
+        <div class="stat-card-label">전체 세션 (24h)</div>
+        <div class="stat-card-value" id="stat-total">{{ stats.total_sessions }}</div>
+    </div>
+    <div class="stat-card info">
+        <div class="stat-card-label">활동 유저</div>
+        <div class="stat-card-value" id="stat-users">{{ stats.unique_users }}</div>
+    </div>
+    <div class="stat-card danger">
+        <div class="stat-card-label">위험 (점수 ≥ 0.7)</div>
+        <div class="stat-card-value" id="stat-high">{{ stats.high_risk }}</div>
+    </div>
+    <div class="stat-card warning">
+        <div class="stat-card-label">주의 (점수 0.5~0.7)</div>
+        <div class="stat-card-value" id="stat-medium">{{ stats.medium_risk }}</div>
+    </div>
+    <div class="stat-card safe">
+        <div class="stat-card-label">안전 (점수 &lt; 0.5)</div>
+        <div class="stat-card-value" id="stat-low">{{ stats.low_risk }}</div>
+    </div>
+    <div class="stat-card warning">
+        <div class="stat-card-label">미확인 알람</div>
+        <div class="stat-card-value" id="stat-alerts">{{ stats.unacknowledged_alerts }}</div>
+    </div>
+</div>
+
+<!-- 두 패널 (좌: 의심 유저 / 우: 알람 피드) -->
+<div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px;">
+
+    <!-- 좌측: 의심 유저 -->
+    <div class="bo-card">
+        <div class="bo-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="font-size: 16px; font-weight: 700;">⚠️ 의심 유저 (위험도 0.5+)</h2>
+            <a href="{% url 'dashboard:user-list' %}?filter=suspicious" class="bo-btn bo-btn-sm">전체 보기</a>
+        </div>
+
+        {% if suspicious_users %}
+        <table class="bo-table">
+            <thead>
+                <tr>
+                    <th>유저</th>
+                    <th style="width:100px;">최고 점수</th>
+                    <th style="width:100px;">마지막 활동</th>
+                    <th style="width:100px;">관리</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in suspicious_users %}
+                <tr>
+                    <td>
+                        <strong>{{ u.username }}</strong>
+                        {% if u.is_macro %}<span class="bo-badge bo-badge-status-disabled">매크로 라벨</span>{% endif %}
+                        {% if u.is_banned %}<span class="bo-badge bo-badge-status-disabled" style="background:#fee2e2;color:#991b1b;">차단됨</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if u.max_score >= 0.7 %}
+                            <span class="score-badge block">{{ u.max_score|floatformat:2 }}</span>
+                        {% else %}
+                            <span class="score-badge challenge">{{ u.max_score|floatformat:2 }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 12px; color: var(--bo-text-muted);">
+                        {% if u.last_session %}{{ u.last_session|date:"H:i" }}{% else %}-{% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'dashboard:user-detail' u.id %}" class="bo-btn bo-btn-sm bo-btn-primary">상세</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="padding: 40px; text-align: center; color: var(--bo-text-muted);">
+            🎉 의심 유저가 없습니다.<br>
+            <small>모든 유저가 정상 범위 (점수 &lt; 0.5)입니다.</small>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 우측: 매크로 알람 피드 -->
+    <div class="bo-card">
+        <div class="bo-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="font-size: 16px; font-weight: 700;">🔔 매크로 알람</h2>
+            <a href="{% url 'dashboard:alert-list' %}" class="bo-btn bo-btn-sm">전체 보기</a>
+        </div>
+
+        <div class="alert-feed">
+            {% for alert in recent_alerts %}
+            <div class="alert-item {% if not alert.is_acknowledged %}unack{% endif %} {{ alert.level }}"
+                 onclick="location.href='{% url 'dashboard:session-detail' alert.session.flow_id %}'">
+                <div class="alert-item-time">{{ alert.created_at|date:"H:i" }}</div>
+                <div class="alert-item-title">
+                    {% if alert.level == 'danger' %}🔴{% elif alert.level == 'warning' %}🟡{% else %}🔵{% endif %}
+                    {{ alert.session.user.username }}
+                </div>
+                <div class="alert-item-meta">
+                    {{ alert.message }}
+                    {% if not alert.is_acknowledged %}
+                    <span style="color: #f59e0b; font-weight: 600;"> · 미확인</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div style="padding: 40px; text-align: center; color: var(--bo-text-muted);">
+                알람이 없습니다.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+// 자동 갱신 (10초마다 통계만 업데이트)
+async function refreshStats() {
+    try {
+        const res = await fetch('{% url "dashboard:api-stats" %}');
+        const data = await res.json();
+        document.getElementById('stat-total').textContent = data.total_sessions;
+        document.getElementById('stat-users').textContent = data.unique_users;
+        document.getElementById('stat-high').textContent = data.high_risk;
+        document.getElementById('stat-medium').textContent = data.medium_risk;
+        document.getElementById('stat-low').textContent = data.low_risk;
+        document.getElementById('stat-alerts').textContent = data.unacknowledged_alerts;
+    } catch (e) {
+        console.warn('통계 갱신 실패:', e);
+    }
+}
+setInterval(refreshStats, 10000);
+</script>
+{% endblock %}

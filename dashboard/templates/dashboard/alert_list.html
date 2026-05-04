@@ -1,0 +1,77 @@
+{% extends "dashboard/base.html" %}
+{% block title %}매크로 알람 — 매크로 탐지{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb"><span>대시보드</span> &gt; <span>매크로 알람</span></div>
+<h1 class="bo-page-title">🔔 매크로 알람</h1>
+<p class="bo-page-desc">의심 행동이 감지된 모든 알람입니다. 미확인 알람: <strong>{{ unack_count }}건</strong></p>
+
+<div class="bo-card">
+    <table class="bo-table">
+        <thead>
+            <tr>
+                <th style="width:80px;">등급</th>
+                <th>메시지</th>
+                <th style="width:120px;">유저</th>
+                <th style="width:100px;">점수</th>
+                <th style="width:140px;">발생 시각</th>
+                <th style="width:80px;">상태</th>
+                <th style="width:140px;">관리</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for alert in alerts %}
+            <tr {% if not alert.is_acknowledged %}style="background:#fef9c3;"{% endif %}>
+                <td>
+                    {% if alert.level == 'danger' %}
+                        <span class="score-badge block">🔴 위험</span>
+                    {% elif alert.level == 'warning' %}
+                        <span class="score-badge challenge">🟡 주의</span>
+                    {% else %}
+                        <span class="score-badge allow">🔵 정보</span>
+                    {% endif %}
+                </td>
+                <td>{{ alert.message }}</td>
+                <td>
+                    <a href="{% url 'dashboard:user-detail' alert.session.user.id %}">{{ alert.session.user.username }}</a>
+                </td>
+                <td>
+                    {% if alert.session.risk_score %}{{ alert.session.risk_score|floatformat:2 }}{% else %}-{% endif %}
+                </td>
+                <td style="font-size: 12px; color: var(--bo-text-muted);">{{ alert.created_at|date:"m-d H:i:s" }}</td>
+                <td>
+                    {% if alert.is_acknowledged %}
+                        <span class="bo-badge bo-badge-status-active">확인됨</span>
+                    {% else %}
+                        <span class="bo-badge" style="background:#fef3c7; color:#92400e;">미확인</span>
+                    {% endif %}
+                </td>
+                <td style="white-space:nowrap;">
+                    <a href="{% url 'dashboard:session-detail' alert.session.flow_id %}" class="bo-btn bo-btn-sm bo-btn-primary">상세</a>
+                    {% if not alert.is_acknowledged %}
+                    <button class="bo-btn bo-btn-sm" data-ack="{{ alert.id }}">확인</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="text-align:center; padding:40px; color: var(--bo-text-muted);">알람이 없습니다.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+document.addEventListener('click', async (e) => {
+    const ackBtn = e.target.closest('[data-ack]');
+    if (!ackBtn) return;
+    const id = ackBtn.dataset.ack;
+    const { ok } = await BO.fetchJSON(`/dashboard/api/alerts/${id}/ack/`, {
+        method: 'POST', body: JSON.stringify({})
+    });
+    if (ok) {
+        BO.toast('확인됨', 'success');
+        setTimeout(() => location.reload(), 400);
+    }
+});
+</script>
+{% endblock %}

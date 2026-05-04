@@ -1,0 +1,144 @@
+/* static/dashboard/macro.css — 매크로 탐지 페이지 추가 스타일 */
+
+/* 점수 배지 */
+.score-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.score-badge.allow      { background: #d1fae5; color: #065f46; }
+.score-badge.challenge  { background: #fef3c7; color: #92400e; }
+.score-badge.block      { background: #fee2e2; color: #991b1b; }
+.score-badge.pending    { background: #e5e7eb; color: #4b5563; }
+
+/* 점수 큰 표시 */
+.score-large {
+    font-size: 36px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.score-large.danger     { color: #dc2626; }
+.score-large.warning    { color: #f59e0b; }
+.score-large.safe       { color: #10b981; }
+
+/* 통계 카드 */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.stat-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+}
+.stat-card-label {
+    font-size: 12px;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+}
+.stat-card-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1f2937;
+    font-variant-numeric: tabular-nums;
+}
+.stat-card.danger  .stat-card-value { color: #dc2626; }
+.stat-card.warning .stat-card-value { color: #f59e0b; }
+.stat-card.safe    .stat-card-value { color: #10b981; }
+.stat-card.info    .stat-card-value { color: #2563eb; }
+
+/* 알람 피드 */
+.alert-feed {
+    max-height: 600px;
+    overflow-y: auto;
+}
+.alert-item {
+    padding: 12px;
+    border-bottom: 1px solid #f3f4f6;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.alert-item:hover {
+    background: #f9fafb;
+}
+.alert-item.unack {
+    background: #fef9c3;
+    border-left: 3px solid #f59e0b;
+}
+.alert-item.danger {
+    border-left: 3px solid #dc2626;
+}
+.alert-item-title {
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+.alert-item-meta {
+    font-size: 11px;
+    color: #6b7280;
+}
+.alert-item-time {
+    float: right;
+    font-size: 11px;
+    color: #9ca3af;
+}
+
+/* 클릭 영역 시각화 (Canvas 컨테이너) */
+.viz-container {
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+}
+.viz-container canvas {
+    background: #e5e7eb;
+    border: 1px solid #9ca3af;
+    border-radius: 4px;
+    max-width: 100%;
+}
+
+/* Feature 배지 */
+.feature-badge {
+    display: inline-block;
+    background: #eff6ff;
+    color: #1e40af;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: ui-monospace, monospace;
+    margin: 2px;
+}
+
+/* 유저 목록 필터 탭 */
+.filter-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.filter-tab {
+    padding: 8px 16px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: #6b7280;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+.filter-tab.active {
+    color: #2563eb;
+    border-bottom-color: #2563eb;
+}
+.filter-tab:hover {
+    color: #1f2937;
+}
